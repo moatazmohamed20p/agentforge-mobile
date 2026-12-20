@@ -1,0 +1,81 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Normalize filenames and add Expo scaffolding
+        run: |
+          for f in browser-download-*; do
+            [ -e "$f" ] || continue
+            base=$(echo "$f" | sed -E 's/^browser-download-.*-[0-9]+-//')
+            mv "$f" "$base"
+          done
+          for f in src/browser-download-*; do
+            [ -e "$f" ] || continue
+            base=$(echo "$f" | sed -E 's#^src/browser-download-.*-[0-9]+-#src/#')
+            mv "$f" "$base"
+          done
+          cat > babel.config.js <<'EOF'
+          module.exports = function (api) {
+            api.cache(true);
+            return { presets: ['babel-preset-expo'] };
+          };
+          EOF
+          cat > tsconfig.json <<'EOF'
+          {
+            "extends": "expo/tsconfig.base",
+            "compilerOptions": { "strict": true }
+          }
+          EOF
+          cat > .gitignore <<'EOF'
+          node_modules/
+          .expo/
+          android/
+          ios/
+          *.apk
+          EOF
+          jq 'del(.expo.extra.eas.projectId) | del(.expo.updates)' app.json > app.tmp.json && mv app.tmp.json app.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Normalize AgentForge filenames and add Expo scaffolding [skip ci]"
+            git push
+          fi
+          ls -la; ls -la src
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install dependencies
+        run: |
+          npm install --legacy-peer-deps
+          npm install -D babel-preset-expo@~54.0.0 --legacy-peer-deps
+      - name: Expo prebuild (Android)
+        run: CI=1 npx expo prebuild --platform android --no-install
+      - name: Build release APK
+        run: cd android && ./gradlew assembleRelease --no-daemon
+      - name: Collect APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk AgentForge.apk && ls -lh AgentForge.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AgentForge-APK
+          path: AgentForge.apk
+      - name: Publish APK as GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "apk-${{ github.run_number }}" AgentForge.apk --title "AgentForge APK build ${{ github.run_number }}" --notes "AgentForge Mobile Android APK built by GitHub Actions from the Manus project files. Install the APK, then add your API key in the app settings."
