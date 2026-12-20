@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "AgentForge",
+    "slug": "agentforge-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "agentforge",
+    "newArchEnabled": true,
+    "android": {
+      "package": "com.agentforge.mobile",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#0E1523"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "com.agentforge.mobile"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "replace-with-your-eas-project-id"
+      }
+    }
+  }
+}
